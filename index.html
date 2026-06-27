@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>爆豪勝己と会話しよ！</title>
+    <style>
+        /* --- デザインベース --- */
+        @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+        
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; }
+        body { background-color: #111; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        #game-container { width: 100%; max-width: 480px; height: 100vh; background-color: #fff; position: relative; overflow: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.8); display: flex; flex-direction: column; }
+        .screen { width: 100%; height: 100%; position: absolute; top: 0; left: 0; display: none; flex-direction: column; }
+        .active { display: flex; }
+        .dot-font { font-family: 'DotGothic16', sans-serif; }
+
+        /* --- 背景エフェクト --- */
+        .pink-bg { background: linear-gradient(135deg, #ffdeeb 0%, #ffb7d2 100%); position: relative; }
+        .pink-bg::before { content: ''; position: absolute; width: 100%; height: 100%; top: 0; left: 0; background-image: radial-gradient(circle, #fff 10%, transparent 11%), radial-gradient(circle, #fff 10%, transparent 11%); background-size: 40px 40px; background-position: 0 0, 20px 20px; opacity: 0.15; animation: sparkle 3s linear infinite; pointer-events: none; }
+        @keyframes sparkle { 0% { background-position: 0 0, 20px 20px; } 100% { background-position: 40px 40px, 60px 60px; } }
+
+        /* --- 共通コンポーネント --- */
+        .menu-btn { background: #fff; border: 3px solid #333; padding: 12px 20px; font-size: 16px; font-weight: bold; color: #333; border-radius: 15px; margin: 8px; cursor: pointer; box-shadow: 4px 4px 0px #333; width: 80%; text-align: center; }
+        .menu-btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0px #333; }
+        .gear-icon { position: absolute; top: 15px; right: 15px; font-size: 28px; cursor: pointer; z-index: 100; }
+        
+        /* --- 起動・タイトル --- */
+        #screen-start { background-color: #000; color: #ffb7d2; justify-content: center; align-items: center; cursor: pointer; z-index: 50; }
+        .touch-text { font-size: 24px; animation: blink 1.2s infinite; text-shadow: 0 0 10px #ffb7d2; }
+        #screen-title { justify-content: center; align-items: center; }
+        .main-title-text { font-family: "Hiragino Maru Gothic ProN", sans-serif; font-size: 24px; font-weight: bold; color: #ff4785; margin-bottom: 15px; text-shadow: 2px 2px 0 #fff; z-index: 10;}
+        .logo-box { background: #fff; border: 4px solid #333; border-radius: 30px; padding: 25px 40px; position: relative; box-shadow: 6px 6px 0px #333; margin-bottom: 40px; z-index: 10; display: flex; justify-content: center; align-items: center; }
+        .logo-box::after { content: ''; position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); border-width: 20px 15px 0; border-style: solid; border-color: #fff transparent; display: block; width: 0; }
+        .logo-box::before { content: ''; position: absolute; bottom: -26px; left: 50%; transform: translateX(-50%); border-width: 22px 17px 0; border-style: solid; border-color: #333 transparent; display: block; width: 0; z-index: -1; }
+        .lime-logo { font-size: 32px; font-weight: bold; color: #333; }
+        
+        .complete-badge { position: absolute; top: 20px; right: 20px; background: #fff; border: 3px solid #333; color: #ff4785; padding: 10px 15px; font-size: 18px; font-weight: bold; border-radius: 20px; box-shadow: 4px 4px 0 #333; display: none; z-index: 20; }
+        .complete-badge::after { content: ''; position: absolute; bottom: -10px; left: 20px; border-width: 10px 10px 0; border-style: solid; border-color: #fff transparent; display: block; width: 0; }
+        .complete-badge::before { content: ''; position: absolute; bottom: -15px; left: 18px; border-width: 14px 12px 0; border-style: solid; border-color: #333 transparent; display: block; width: 0; z-index: -1; }
+
+        /* --- 入力画面 --- */
+        .input-container { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; z-index: 10; }
+        .notice-text { font-size: 14px; color: #333; font-weight: bold; margin-bottom: 15px; text-align: left; background: #fff; padding: 10px; border: 2px solid #333; border-radius: 10px; line-height: 1.5; width: 90%; }
+        .text-input { width: 90%; padding: 12px; font-size: 18px; border: 3px solid #333; border-radius: 10px; margin-bottom: 20px; text-align: center; }
+        .special-btn { background: #a3e5ff; border: 2px solid #333; padding: 8px 20px; border-radius: 10px; font-weight: bold; margin-bottom: 20px; cursor: pointer; box-shadow: 3px 3px 0 #333; }
+
+        /* --- ナレーション画面 --- */
+        .black-bg { background-color: #0d0d0d; color: #ffb7d2; padding: 20px; justify-content: center; align-items: center; cursor: pointer; }
+        .msg-window { border: 3px solid #ffb7d2; border-radius: 10px; padding: 20px; width: 90%; height: 60%; overflow-y: auto; line-height: 1.8; font-size: 16px; white-space: pre-wrap; word-wrap: break-word; }
+        .tap-prompt { margin-top: 20px; color: #ffb7d2; font-size: 14px; animation: blink 1.2s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+
+        /* --- Lime 画面 --- */
+        .lime-header { background-color: #ffb7d2; height: 60px; display: flex; align-items: center; padding: 0 15px; border-bottom: 2px solid #e099b5; font-weight: bold; color: #333; font-size: 18px; flex-shrink: 0; }
+        .lime-list-container { flex: 1; background-color: #fffbfd; overflow-y: auto; }
+        .room-item { display: flex; align-items: center; padding: 15px; border-bottom: 1px solid #f0e2e7; cursor: pointer; }
+        .room-icon { width: 50px; height: 50px; border-radius: 50%; margin-right: 15px; display: flex; justify-content: center; align-items: center; font-weight: bold; color: #fff; border: 2px solid #333; flex-shrink: 0;}
+        .room-details { flex: 1; }
+        .room-name { font-weight: bold; font-size: 16px; color: #333; margin-bottom: 5px; }
+        .room-msg { font-size: 13px; color: #888; }
+        .unread-badge { background: #ff4785; color: #fff; border-radius: 50%; width: 22px; height: 22px; display: flex; justify-content: center; align-items: center; font-size: 12px; font-weight: bold; }
+
+        /* --- Lime トークルーム --- */
+        .lime-talk-wrapper { flex: 1; display: flex; flex-direction: column; background-color: #ffe6f0; overflow: hidden; }
+        .chat-history { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; scroll-behavior: smooth; }
+        .chat-bubble { max-width: 75%; padding: 12px; border-radius: 15px; margin-bottom: 15px; line-height: 1.5; font-size: 14px; word-wrap: break-word; font-weight: bold; }
+        .bubble-left { background: #fff; border: 2px solid #333; align-self: flex-start; border-top-left-radius: 0; }
+        .bubble-right { background: #ffb7d2; border: 2px solid #333; align-self: flex-end; border-top-right-radius: 0; }
+        .sys-block-msg { align-self: center; background: rgba(0,0,0,0.05); color: #666; font-size: 12px; padding: 5px 15px; border-radius: 10px; margin: 15px 0; border: 1px dashed #aaa; text-align: center; }
+        
+        .interaction-area { background: #fff; border-top: 2px solid #333; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60px; flex-shrink: 0;}
+        .choice-btn { background: #fff; border: 3px solid #333; border-radius: 12px; padding: 12px 15px; width: 100%; margin-bottom: 8px; font-weight: bold; font-size: 13px; cursor: pointer; box-shadow: 2px 2px 0 #333; text-align: left; }
+        .choice-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 #333; }
+        .choice-c { background: #ff4785 !important; color: #fff !important; border-color: #333 !important; }
+        .talk-tap-zone { width: 100%; text-align: center; color: #ff4785; font-weight: bold; padding: 10px; cursor: pointer; animation: blink 1.2s infinite; }
+
+        /* --- エンド画面 --- */
+        .end-text { font-size: 24px; font-weight: bold; text-align: center; line-height: 1.5; }
+        .bounce-animation span { display: inline-block; animation: bounce 0.4s ease infinite alternate; }
+        @keyframes bounce { 0% { transform: translateY(0); } 100% { transform: translateY(-15px); } }
+
+        /* --- 設定・ポップアップ --- */
+        #setting-modal, #surprise-popup { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; display: none; justify-content: center; align-items: center; flex-direction: column; }
+        .modal-content { background: #fff; border: 4px solid #333; border-radius: 20px; padding: 20px; width: 85%; box-shadow: 6px 6px 0 #333; text-align: center; position: relative; }
+        .volume-control { margin: 15px 0; display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .volume-control input { width: 60%; }
+        .danger-btn { background: #ff4785; color: #fff; border-color: #333; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="screen-start" class="screen active" onclick="initAudio()">
+        <div class="touch-text">Touch to Start</div>
+    </div>
+
+    <div id="screen-title" class="screen pink-bg">
+        <div class="complete-badge dot-font" id="badge-complete"> 🎉completed🎉</div>
+        <div class="gear-icon" onclick="openSettings()">⚙️</div>
+        
+        <div class="main-title-text">爆豪勝己と会話しよ！</div>
+        <div class="logo-box">
+            <div class="lime-logo">Lime</div>
+        </div>
+        
+        <button class="menu-btn" onclick="startGame('new')">はじめから</button>
+        <button class="menu-btn" id="btn-continue" onclick="startGame('continue')" style="display:none;">つづきから</button>
+    </div>
+
+    <div id="screen-input-name" class="screen pink-bg">
+        <div class="gear-icon" onclick="openSettings()">⚙️</div>
+        <div class="input-container">
+            <div class="notice-text">フルネームではなく、名前を入力してください。（例：勝己）</div>
+            <input type="text" id="input-pname" class="text-input" placeholder="あなたの名前" maxlength="10">
+            <button class="menu-btn" onclick="submitName()">決定</button>
+        </div>
+    </div>
+
+    <div id="screen-input-oshi" class="screen pink-bg">
+        <div class="gear-icon" onclick="openSettings()">⚙️</div>
+        <div class="input-container">
+            <div class="notice-text">あなたの推しを敬称略且つフルネームで入力してください。（例：爆豪勝己、花宮真、etc）<br><br>※推しがいない、又は推しは轟だ、というあなたは、下の「轟焦凍」ボタンを押してください。</div>
+            <button class="special-btn" onclick="autoInputOshi()">轟焦凍</button>
+            <input type="text" id="input-poshi" class="text-input" placeholder="推しのフルネーム" maxlength="12">
+            <button class="menu-btn" onclick="submitOshi()">決定</button>
+        </div>
+    </div>
+
+    <div id="screen-narration1" class="screen black-bg" onclick="advanceNarration1()">
+        <div class="msg-window" id="narr-text1"></div>
+        <div class="tap-prompt">- 画面をタップして進む -</div>
+    </div>
+
+    <div id="screen-lime-list" class="screen">
+        <div class="lime-header">
+            <span>Lime</span>
+            <div class="gear-icon" onclick="openSettings()" style="color:#333; top:16px;">⚙️</div>
+        </div>
+        <div class="lime-list-container">
+            <div class="room-item" onclick="playSE('warning');">
+                <div class="room-icon" style="background:#ff4785;">あ</div>
+                <div class="room-details">
+                    <div class="room-name">あみ</div>
+                    <div class="room-msg" id="ami-last-msg">また会おうね！うん！！</div>
+                </div>
+            </div>
+            <div class="room-item" onclick="enterKatsukiRoom()">
+                <div class="room-icon" style="background:#333;">爆</div>
+                <div class="room-details">
+                    <div class="room-name">未登録：爆豪勝己</div>
+                    <div class="room-msg" id="katsuki-last-msg">新着メッセージがあります。</div>
+                </div>
+                <div class="unread-badge" id="katsuki-unread">1</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-lime-talk" class="screen">
+        <div class="lime-header">
+            <span id="talk-header-name">未登録：爆豪勝己</span>
+            <div class="gear-icon" onclick="openSettings()" style="color:#333; top:16px;">⚙️</div>
+        </div>
+        <div class="lime-talk-wrapper">
+            <div class="chat-history" id="talk-wall"></div>
+            <div class="interaction-area" id="interaction-area">
+                <div id="choice-panel" style="display:none; width: 100%;"></div>
+                <div id="talk-tap-prompt" class="talk-tap-zone" onclick="advanceTalk()">- tap -</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-narration2" class="screen black-bg" onclick="advanceNarration2()">
+        <div class="msg-window" id="narr-text2"></div>
+        <div class="tap-prompt">- 画面をタップして進む -</div>
+    </div>
+
+    <div id="screen-end" class="screen black-bg" style="flex-direction: column;">
+        <div class="end-text" id="end-title-display"></div>
+        <div style="margin-top:40px; width:100%; display:flex; flex-direction:column; align-items:center;">
+            <button class="menu-btn" id="end-action-btn">タイトルに戻る</button>
+        </div>
+    </div>
+
+    <div id="setting-modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom:15px;">設定</h3>
+            <div class="volume-control"><span>BGM</span><input type="range" id="volume-bgm" min="0" max="1" step="0.1" value="0.5" onchange="updateVolume()"></div>
+            <div class="volume-control"><span>SE</span><input type="range" id="volume-se" min="0" max="1" step="0.1" value="0.7" onchange="updateVolume()"></div>
+            <button class="menu-btn" style="width:100%; font-size:14px;" onclick="modalToTitle()">タイトルに戻る</button>
+            <button class="menu-btn danger-btn" style="width:100%; font-size:14px;" onclick="hardReset()">データをリセットして最初からやる</button>
+            <button class="menu-btn" style="width:100%; background:#ccc; font-size:14px;" onclick="closeSettings()">閉じる</button>
+        </div>
+    </div>
+
+    <div id="surprise-popup" style="z-index: 2000;">
+        <div class="modal-content" style="border-color: #ff4785; box-shadow: 0 0 20px #ff4785; max-height: 80%; overflow-y: auto;">
+            <div style="position:absolute; top:10px; right:15px; font-size:24px; font-weight:bold; cursor:pointer; color:#333;" onclick="closeSurprisePopup()">×</div>
+            <div class="dot-font" style="font-size:16px; line-height:1.8; color:#333; margin-top:20px; text-align:left;">
+                ゲームクリアおめでとうございます！！！私の超気持ち悪い性癖（彼氏の勝己が私に内緒で私の親友に何か聞いていたら面白いな）に付き合ってくれてありがとう！ゲームクリアして、もし暇だったら私に「バクゴーさんに、私の推しと繋げてもらえちゃった♡」と、報告してネ！そして、次回作もお楽しみに！？〜完～
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 音響システム ---
+    let audioCtx = null; let bgmInterval = null; let currentBgmType = null;
+    let bgmVolumeNode = null; let seVolumeNode = null; let isBgmPlaying = false;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            bgmVolumeNode = audioCtx.createGain(); seVolumeNode = audioCtx.createGain();
+            bgmVolumeNode.gain.value = 0.3; seVolumeNode.gain.value = 0.5;
+            bgmVolumeNode.connect(audioCtx.destination); seVolumeNode.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        playSE('kiran'); checkSaveData(); changeScreen('screen-title'); playBGM('normal');
+    }
+    function updateVolume() {
+        if(!audioCtx) return;
+        bgmVolumeNode.gain.value = document.getElementById('volume-bgm').value * 0.5;
+        seVolumeNode.gain.value = document.getElementById('volume-se').value * 0.7;
+    }
+    function playSE(type) {
+        if (!audioCtx) return;
+        let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(seVolumeNode);
+        let now = audioCtx.currentTime;
+        if (type === 'click') { osc.type = 'triangle'; osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(150, now+0.1); gain.gain.setValueAtTime(1, now); gain.gain.linearRampToValueAtTime(0, now+0.1); osc.start(now); osc.stop(now+0.1); }
+        else if (type === 'kiran') { osc.type = 'sine'; osc.frequency.setValueAtTime(880, now); osc.frequency.setValueAtTime(1318.51, now+0.08); osc.frequency.setValueAtTime(1760, now+0.16); gain.gain.setValueAtTime(0.8, now); gain.gain.linearRampToValueAtTime(0, now+0.3); osc.start(now); osc.stop(now+0.3); }
+        else if (type === 'warning') { osc.type = 'square'; osc.frequency.setValueAtTime(220, now); osc.frequency.setValueAtTime(220, now+0.1); gain.gain.setValueAtTime(0.6, now); gain.gain.linearRampToValueAtTime(0, now+0.15); osc.start(now); osc.stop(now+0.15); }
+    }
+    function playBGM(type) {
+        if (!audioCtx) return; if (currentBgmType === type && isBgmPlaying) return;
+        stopBGM(); currentBgmType = type; isBgmPlaying = true;
+        let notes = []; let tempo = 130;
+        if (type === 'normal') { notes = [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23, 329.63, 392.00, 523.25, 392.00, 392.00, 349.23, 293.66, 246.94]; tempo = 140; }
+        else if (type === 'true') { notes = [523.25, 587.33, 659.25, 783.99, 659.25, 783.99, 880.00, 1046.50, 880.00, 783.99, 659.25, 523.25, 587.33, 493.88, 523.25, 0]; tempo = 160; }
+        else if (type === 'epic') { notes = [392.00, 329.63, 293.66, 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 349.23, 329.63, 293.66, 329.63, 261.63, 246.94, 261.63]; tempo = 100; }
+        let step = 0; let noteDuration = 60/tempo*0.5;
+        bgmInterval = setInterval(() => {
+            let freq = notes[step%notes.length];
+            if (freq > 0) { let osc = audioCtx.createOscillator(); let gain = audioCtx.createGain(); osc.type = (type === 'epic')?'triangle':'sine'; osc.frequency.setValueAtTime(freq, audioCtx.currentTime); osc.connect(gain); gain.connect(bgmVolumeNode); gain.gain.setValueAtTime(0.4, audioCtx.currentTime); gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime+noteDuration-0.02); osc.start(); osc.stop(audioCtx.currentTime+noteDuration); }
+            step++;
+        }, noteDuration*1000);
+    }
+    function stopBGM() { if(bgmInterval){ clearInterval(bgmInterval); bgmInterval=null; } isBgmPlaying=false; }
+
+    // --- ゲームステート管理 ---
+    let state = { name: '', oshi: '', ansLog: [], end2: false, end3: false, currentEnd: 0, phase: 'normal', currentNode: 's1', isTyping: false };
+
+    function checkSaveData() {
+        if(localStorage.getItem('k_name')) {
+            state.name = localStorage.getItem('k_name'); state.oshi = localStorage.getItem('k_oshi');
+            document.getElementById('btn-continue').style.display = 'block';
+        }
+        if(localStorage.getItem('k_end2')) state.end2 = true;
+        if(localStorage.getItem('k_end3')) { state.end3 = true; document.getElementById('badge-complete').style.display = 'block'; }
+    }
+    function hardReset() {
+        if(confirm("すべてのセーブデータを削除し、最初からやり直しますか？")) {
+            localStorage.clear(); location.reload();
+        }
+    }
+    function changeScreen(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+    function openSettings() { document.getElementById('setting-modal').style.display = 'flex'; }
+    function closeSettings() { playSE('click'); document.getElementById('setting-modal').style.display = 'none'; }
+    function modalToTitle() { playSE('click'); document.getElementById('setting-modal').style.display = 'none'; changeScreen('screen-title'); }
+    function backToTitle() { playSE('click'); checkSaveData(); changeScreen('screen-title'); }
+
+    function startGame(mode) {
+        playSE('click');
+        state.ansLog = []; state.currentEnd = 0; state.phase = 'normal'; state.currentNode = 's1';
+        
+        if (mode === 'new') {
+            state.name = ''; state.oshi = ''; state.end2 = false; state.end3 = false;
+            document.getElementById('input-pname').value = ''; document.getElementById('input-poshi').value = '';
+            changeScreen('screen-input-name');
+        } else {
+            if(localStorage.getItem('k_end2')) state.end2 = true;
+            if(localStorage.getItem('k_end3')) state.end3 = true;
+            startNarration1();
+        }
+    }
+
+    // --- 入力系 ---
+    function submitName() {
+        let n = document.getElementById('input-pname').value.trim();
+        if(!n) { playSE('warning'); return; }
+        playSE('click'); state.name = n; changeScreen('screen-input-oshi');
+    }
+    function autoInputOshi() { playSE('click'); document.getElementById('input-poshi').value = '轟焦凍'; }
+    function submitOshi() {
+        let o = document.getElementById('input-poshi').value.trim();
+        if(!o) { playSE('warning'); return; }
+        playSE('kiran'); state.oshi = o;
+        localStorage.setItem('k_name', state.name); localStorage.setItem('k_oshi', state.oshi);
+        document.getElementById('btn-continue').style.display = 'block';
+        startNarration1();
+    }
+
+    // --- ナレーション処理 ---
+    let nStep = 0, nTexts = [];
+    function startNarration1() {
+        playBGM('normal'); changeScreen('screen-narration1'); nStep = 0;
+        nTexts = [
+            "12月\n世間が年末に向かい急ぎ足な今日この頃。\nそんな世間よりも、もっともっと急ぎ足な人物がいた。そう、今をときめくプロヒーロー、大・爆・殺・神・ダイナマイト《本名：爆豪勝己（27）》である。",
+            "幼稚園からの幼馴染であるあみと晴れて付き合えた爆豪勝己。そんな勝己は、あみの誕生日に素敵なものをプレゼントしたいと考えている模様。\nあみの親友 " + state.name + " の選択で、素敵な誕生日を2人に過ごしてもらおう。",
+            "早速、Limeがきている。トークルームを開いてみよう！"
+        ];
+        renderNarrationText('narr-text1', nTexts[nStep]);
+    }
+    function advanceNarration1() {
+        if(state.isTyping) { state.isTyping = false; document.getElementById('narr-text1').innerText = nTexts[nStep]; return; }
+        playSE('click'); nStep++;
+        if(nStep < nTexts.length) renderNarrationText('narr-text1', nTexts[nStep]);
+        else { buildLimeList(); changeScreen('screen-lime-list'); }
+    }
+    
+    function startNarration2() {
+        if(state.phase === 'hidden') state.currentEnd = 3;
+        else if(state.ansLog[0]==='B' && state.ansLog[1]==='B' && state.ansLog[2]==='A') state.currentEnd = 2;
+        else state.currentEnd = 1;
+
+        changeScreen('screen-narration2'); nStep = 0;
+        nTexts = ["お疲れ様でした！", "～～～～～\n数日が経ち、今日はあみの誕生日の翌日。またLimeが来ている。\n見てみよう！"];
+        renderNarrationText('narr-text2', nTexts[nStep]);
+    }
+    function advanceNarration2() {
+        if(state.isTyping) { state.isTyping = false; document.getElementById('narr-text2').innerText = nTexts[nStep]; return; }
+        playSE('click'); nStep++;
+        if(nStep < nTexts.length) renderNarrationText('narr-text2', nTexts[nStep]);
+        else { buildLimeList(); changeScreen('screen-lime-list'); }
+    }
+
+    function renderNarrationText(id, text) {
+        state.isTyping = true; let el = document.getElementById(id); el.innerText = ""; let i = 0;
+        clearInterval(window.tTimer);
+        window.tTimer = setInterval(() => {
+            if(!state.isTyping) { clearInterval(window.tTimer); return; }
+            if(i < text.length) { el.innerText += text.charAt(i); i++; }
+            else { clearInterval(window.tTimer); state.isTyping = false; }
+        }, 30);
+    }
+
+    // --- Limeリスト ---
+    function buildLimeList() {
+        if(state.currentEnd > 0) {
+            document.getElementById('katsuki-last-msg').innerText = "新着メッセージがあります。";
+            document.getElementById('katsuki-unread').style.display = "flex";
+            document.getElementById('ami-last-msg').innerText = state.phase==='hidden' ? "祝ってくれてありがとう💗" : "祝ってくれてありがとう！";
+        } else {
+            document.getElementById('katsuki-last-msg').innerText = "新着メッセージがあります。";
+            document.getElementById('katsuki-unread').style.display = "flex";
+            document.getElementById('ami-last-msg').innerText = "また会おうね！";
+        }
+    }
+
+    // --- ノード型会話エンジン ---
+    const scriptNodes = {
+        "s1": { type: "msg", text: "PLサン、夜分遅くに恐れ入ります。爆豪勝己です。突然の連絡にて失礼いたします。貴殿におかれましては、あみの良き友人として、日頃より多大なるご尽力を賜り厚く御礼申し上げます。…………チッ、クソが、硬ってぇな。要するに、アイツの誕生日の件だ", next: "c1" },
+        "c1": { type: "choice", choices: [
+            { text: "爆豪さん？、、、敬語がんばってて草。あみにスクショ送っていいですか？", next: "r1_a" },
+            { text: "ご尽力賜りました。で、爆殺王（笑）が何の御用でしょうか？", next: "r1_b" }
+        ]},
+        "r1_a": { type: "msg", text: "送るんじゃねぇ！！！", next: "s2" },
+        "r1_b": { type: "msg", text: "爆殺王って呼ぶんじゃねぇクソが！！！", next: "s2" },
+        "s2": { type: "msg", text: "あみのスマホからテメェを追加した。あと二週間もすればアイツの誕生日が来る。そこで、よく話してるテメェに、アイツのことをいくつか聞きたい", next: "c2" },
+        "c2": { type: "choice", choices: [
+            { text: "わかりましたー！私でよければお答えしますよ！", next: "s3" },
+            { text: "（ええ、あみスマホガッツリ見せられるんだ、すごいなあ）分かりましたー！", next: "s3" }
+        ]},
+        "s3": { type: "msg", text: "じゃ早速。単刀直入に、化粧品を貰ってアイツは喜ぶか？", next: "c_q1" },
+        "c_q1": { type: "dynamic_choice", func: "getQ1Choices" },
+        "q1_a": { type: "msg", text: "やっぱりな。アイツは似たような化粧品ばっか持ってやがるからな", next: "s4", action: "logA" },
+        "q1_b": { type: "msg", text: "ああ？ンな紙っぺらより生身の俺だけ見てればアイツはいいんだよ！！！", next: "s4", action: "logB" },
+        
+        "s4": { type: "msg", text: "チッ.....じゃ次。アイツが今好きな色を教えてくれ", next: "c_q2" },
+        "c_q2": { type: "choice", choices: [
+            { text: "（えっと昔は紫だったかな...?）紫だと思います！", next: "q2_a" },
+            { text: "（今は可愛い色好きそうだな！）ピンクだと思います！", next: "q2_b" }
+        ]},
+        "q2_a": { type: "msg", text: "あ？紫？意外だな", next: "s5", action: "logA" },
+        "q2_b": { type: "msg", text: "俺も同感だ。アイツはいつも何入ってるかわかんねえ小物入れもピンクだし中に入ってるものまでもご丁寧にピンクだ。間違いはねぇな", next: "s5", action: "logB" },
+
+        "s5": { type: "msg", text: "色は分かった。アイツの好きな食べ物はなんだ", next: "c_q3" },
+        "c_q3": { type: "choice", choices: [
+            { text: "やっぱりお肉じゃないですか？", next: "q3_a" },
+            { text: "なんでも好きだと思いますよ！", next: "q3_b" }
+        ]},
+        "q3_a": { type: "msg", text: "だな。アイツは小さい頃から俺と一緒に肉を取り合って頬張ってた。誕生日はたらふく食べさせるつもりだ", next: "s6", action: "logA" },
+        "q3_b": { type: "msg", text: "アイツは好き嫌いが無ぇ。そこが良いところだが判断に迷うな", next: "s6", action: "logB" },
+
+        "s6": { type: "msg", text: "最後だ。テメェはなんか渡すのか、あ？", next: "c_q4" },
+        "c_q4": { type: "choice", choices: [
+            { text: "それは爆豪さんといえど秘密です！", next: "q4_a" },
+            { text: "爆豪さんのブロマイドを大量に送ります！", next: "q4_b" }
+        ]},
+        "q4_a": { type: "msg", text: "そーかよ。ま、俺の方がスゲーけどな", next: "s_end" },
+        "q4_b": { type: "msg", text: "あ\"？クソキメーことすんじゃねえぞ！", next: "s_end" },
+
+        "s_end": { type: "msg", text: "チッ.....まあいい。これで終わりだ。それじゃな", next: "trigger_narr2" },
+
+        // --- END3 隠しルート ---
+        "h_start": { type: "msg", text: "あ？どういうことだ。", next: "h_c1", action: "setHidden" },
+        "h_c1": { type: "choice", choices: [
+            { text: "えっとだから、爆豪さんがわざわざあげなくても、そういうコスメとかは他の人がプレゼントしてくれそう！ってことですよ！", next: "h_r1" },
+            { text: "コスメって自分自身しか好みがきちんと分からないし、プレゼントはコスメじゃない方がいいかなと思いました！", next: "h_r2" }
+        ]},
+        "h_r1": { type: "msg", text: "2回も同じこと言うんじゃねーよ！分ーっとるわ！！！", next: "h_s2" },
+        "h_r2": { type: "msg", text: "なるほどな、体に使うもんだしな", next: "h_s2" },
+        "h_s2": { type: "msg", text: "チッ...じゃあ、テメェは何がいいと思うんだ。あ？", next: "h_c2" },
+        "h_c2": { type: "choice", choices: [
+            { text: "爆豪さんにしか出来ないコトがいいと思いますよ！あ、お手紙とかはどうですか？", next: "h_s3" }
+        ]},
+        "h_s3": { type: "msg", text: "手紙だと...？ブランドもんより、そんなんでいいのか？", next: "h_s4" },
+        "h_s4": { type: "msg", text: "チッ...分かった。手紙だな？アイツが喜ばなかったらテメェの顔面爆破しに行くからな！！！", next: "h_c3" },
+        "h_c3": { type: "choice", choices: [
+            { text: "それは勘弁してください！スクショしてあみに送りますよ？", next: "h_r3" },
+            { text: "そんなことしたら爆豪さん、一般市民に暴行って、特大ニュースになりますよ（笑）", next: "h_r3" }
+        ]},
+        "h_r3": { type: "msg", text: "うっせえわ！！！クソが！！テメェを信じてやるっつってんだよ！", next: "s_end" }
+    };
+
+    function enterKatsukiRoom() {
+        playSE('click'); document.getElementById('katsuki-unread').style.display = "none";
+        document.getElementById('katsuki-last-msg').innerText = "トークを開始しました";
+        changeScreen('screen-lime-talk');
+        document.getElementById('talk-wall').innerHTML = "";
+        
+        if (state.currentEnd > 0) {
+            document.getElementById('talk-tap-prompt').onclick = runEndSequence;
+            playEndTalk();
+        } else {
+            document.getElementById('talk-tap-prompt').onclick = advanceTalk;
+            state.currentNode = 's1'; 
+            advanceTalk();
+        }
+    }
+
+    function advanceTalk() {
+        if (!state.currentNode || state.currentNode === 'trigger_narr2') {
+            if(state.currentNode === 'trigger_narr2') startNarration2();
+            return;
+        }
+
+        let node = scriptNodes[state.currentNode];
+        let wall = document.getElementById('talk-wall');
+        
+        document.getElementById('choice-panel').style.display = "none";
+        document.getElementById('talk-tap-prompt').style.display = "none";
+
+        if (node.type === "msg") {
+            playSE('click');
+            let txt = node.text.replace(/PL/g, state.name);
+            renderBubble('left', txt);
+            
+            if(node.action === "logA") state.ansLog.push('A');
+            if(node.action === "logB") state.ansLog.push('B');
+            if(node.action === "setHidden") state.phase = 'hidden';
+
+            state.currentNode = node.next;
+            
+            if (scriptNodes[state.currentNode] && (scriptNodes[state.currentNode].type === "choice" || scriptNodes[state.currentNode].type === "dynamic_choice")) {
+                setTimeout(advanceTalk, 300);
+            } else {
+                document.getElementById('talk-tap-prompt').style.display = "block";
+            }
+            wall.scrollTop = wall.scrollHeight;
+        } 
+        else if (node.type === "choice" || node.type === "dynamic_choice") {
+            let choices = (node.type === "dynamic_choice") ? getQ1Choices() : node.choices;
+            renderChoices(choices);
+            wall.scrollTop = wall.scrollHeight;
+        }
+    }
+
+    function getQ1Choices() {
+        let arr = [
+            { text: "コスメですか？いいと思いますよー！", next: "q1_a" },
+            { text: "あみはコスメより爆豪さんのブロマイドとかの方がいいんじゃないですか？笑", next: "q1_b" }
+        ];
+        if (state.end2) arr.push({ text: "喜ぶとは思いますが、そういうのは他の人から貰いそうですよね。", next: "h_start", isC: true });
+        return arr;
+    }
+
+    function renderChoices(choices) {
+        let panel = document.getElementById('choice-panel');
+        panel.innerHTML = ""; panel.style.display = "block";
+        choices.forEach(c => {
+            let btn = document.createElement('button');
+            btn.className = "choice-btn" + (c.isC ? " choice-c" : "");
+            btn.innerText = c.text;
+            btn.onclick = (e) => { e.stopPropagation(); selectChoice(c); };
+            panel.appendChild(btn);
+        });
+        document.getElementById('talk-wall').scrollTop = document.getElementById('talk-wall').scrollHeight;
+    }
+
+    function selectChoice(choiceObj) {
+        document.getElementById('choice-panel').style.display = "none";
+        renderBubble('right', choiceObj.text);
+        state.currentNode = choiceObj.next;
+        document.getElementById('talk-wall').scrollTop = document.getElementById('talk-wall').scrollHeight;
+        setTimeout(advanceTalk, 500);
+    }
+
+    function renderBubble(type, text) {
+        let div = document.createElement('div');
+        if (type === 'left') { div.className = "chat-bubble bubble-left"; div.innerText = text; }
+        else if (type === 'right') { div.className = "chat-bubble bubble-right"; div.innerText = text; }
+        else if (type === 'sys') { div.className = "sys-block-msg"; div.innerText = text; }
+        document.getElementById('talk-wall').appendChild(div);
+    }
+
+    // --- エンド会話・強制遷移処理 ---
+    let endScriptIdx = 0; 
+    let endScript = [];
+
+    function playEndTalk() {
+        if (state.currentEnd === 2) playBGM('true');
+        else if (state.currentEnd === 3) playBGM('epic');
+        else playBGM('normal');
+
+        document.getElementById('talk-tap-prompt').style.display = "block";
+        endScriptIdx = 0;
+        
+        if (state.currentEnd === 1) {
+            endScript = [
+                "テメェのおかげであみはまあまあ喜んでくれた",
+　　　　　　　　"礼を言う。これからもあみと仲良くしてやってくれ",
+                "ありがとな。じゃあな"
+            ];
+        } else if (state.currentEnd === 2) {
+            endScript = [
+                "テメェのおかげで誕生日、あみは喜んでくれた",
+                "協力してくれたこと感謝する",
+                "これからもアイツと仲良くしてやってくれ",
+                "じゃあな"
+            ];
+        } else if (state.currentEnd === 3) {
+            let nn = state.oshi;
+            let msg3 = "";
+            if (nn.includes("轟") || nn.includes("焦凍")) {
+                msg3 = "あ、あと1つ。俺の権限で、テメェと半分野郎を会わせるセッティングをした。感謝しろ。これで貸し借りナシだ。";
+            } else {
+                msg3 = `あ、あと1つ。俺の権限でテメェと${nn}っつー野郎を会わせるセッティングをした。感謝しろ。これで貸し借りナシだ。`;
+            }
+            endScript = [
+                "この前はありがとな。あみのヤツめちゃくちゃ喜んでた",
+                "テメェのおかげでもある",
+                "……あと、これもテメェのアドバイスのおかげだから一応言っとく",
+                "アイツに手紙渡したら、泣いて喜んだわ",
+                msg3,
+                "これからもアイツのこと、よろしく頼むわ。じゃあな"
+            ];
+        }
+        
+        renderBubble('left', endScript[0]);
+    }
+
+    function runEndSequence() {
+        endScriptIdx++;
+        if (endScriptIdx < endScript.length) {
+            playSE('click');
+            renderBubble('left', endScript[endScriptIdx]);
+            document.getElementById('talk-wall').scrollTop = document.getElementById('talk-wall').scrollHeight;
+        } else {
+            document.getElementById('talk-tap-prompt').style.display = "none";
+            
+            // END1, END2のみブロック演出
+            if (state.currentEnd === 1 || state.currentEnd === 2) {
+                setTimeout(() => {
+                    renderBubble('sys', "爆豪勝己 が あなた をブロックしました");
+                    document.getElementById('talk-wall').scrollTop = document.getElementById('talk-wall').scrollHeight;
+                    setTimeout(showEndScreen, 1500);
+                }, 1000);
+            } else {
+                // END3はブロックなしで遷移
+                setTimeout(showEndScreen, 1500);
+            }
+        }
+    }
+
+    function showEndScreen() {
+        changeScreen('screen-end');
+        let titleEl = document.getElementById('end-title-display');
+        let btnEl = document.getElementById('end-action-btn');
+        
+        if (state.currentEnd === 1) {
+            titleEl.className = "end-text";
+            titleEl.style.fontFamily = "sans-serif";
+            titleEl.innerHTML = "END1. NORMAL END";
+            btnEl.setAttribute('onclick', 'backToTitle()');
+        } else if (state.currentEnd === 2) {
+            localStorage.setItem('k_end2', 'true');
+            state.end2 = true;
+            titleEl.className = "end-text";
+            titleEl.style.fontFamily = "sans-serif";
+            titleEl.innerHTML = "END2. TRUE END ...?";
+            btnEl.setAttribute('onclick', 'backToTitle()');
+        } else if (state.currentEnd === 3) {
+            localStorage.setItem('k_end3', 'true');
+            state.end3 = true;
+            titleEl.className = "end-text bounce-animation dot-font";
+            titleEl.style.fontSize = "22px";
+            titleEl.innerHTML = "<span>🎉</span> <span>E</span><span>N</span><span>D</span><span>3</span><span>.</span><span>R</span><span>E</span><span>A</span><span>L</span><span>T</span><span>R</span><span>U</span><span>E</span> <span>E</span><span>N</span><span>D</span> <span>🎉</span>";
+            btnEl.setAttribute('onclick', 'showSurprisePopup()');
+        }
+    }
+
+    function showSurprisePopup() {
+        playSE('kiran');
+        changeScreen('screen-title');
+        document.getElementById('surprise-popup').style.display = "flex";
+    }
+
+    function closeSurprisePopup() {
+        playSE('click');
+        document.getElementById('surprise-popup').style.display = "none";
+        document.getElementById('badge-complete').style.display = "block";
+    }
+
+</script>
+</body>
+</html>
